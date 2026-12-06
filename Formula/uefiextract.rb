@@ -1,9 +1,9 @@
 class Uefiextract < Formula
   desc "Extract and dump UEFI firmware images"
   homepage "https://github.com/LongSoft/UEFITool"
-  url "https://github.com/LongSoft/UEFITool/releases/download/A76/UEFIExtract_NE_A76_universal_mac.zip"
-  version "A76"
-  sha256 "f3c5ca9402df3c14b28242dcd04b527791a12c1c0bf3c1cbbb3d1a0445168ec5"
+  url "https://github.com/LongSoft/UEFITool/releases/download/A77/UEFIExtract_NE_A77_universal_mac.zip"
+  version "A77"
+  sha256 "622066b60b5918282b60397af62416dc7b68352e4882bd07f798199c8cc5e8c4"
   license "BSD-2-Clause"
 
   livecheck do
