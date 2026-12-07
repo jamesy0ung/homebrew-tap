@@ -1,9 +1,9 @@
 class Uefifind < Formula
   desc "Search UEFI firmware images for byte patterns"
   homepage "https://github.com/LongSoft/UEFITool"
-  url "https://github.com/LongSoft/UEFITool/releases/download/A76/UEFIFind_NE_A76_universal_mac.zip"
-  version "A76"
-  sha256 "390d3f6290a159d9424c6dcad08d2e3b0dade250f9f351ad922018965cadd0ae"
+  url "https://github.com/LongSoft/UEFITool/releases/download/A77/UEFIFind_NE_A77_universal_mac.zip"
+  version "A77"
+  sha256 "518dd146e07ea5d66a1080d417aeb6e6171b48e6a629cda3c2a3f9a8be9d4f2e"
   license "BSD-2-Clause"
 
   livecheck do
