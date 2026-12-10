@@ -1,8 +1,8 @@
 class Aarch64NoneElfToolchain < Formula
   desc "Arm GNU Toolchain for aarch64-none-elf (bare-metal AArch64 targets)"
   homepage "https://gitlab.arm.com/tooling/gnu-toolchains-for-arm"
-  url "https://gitlab.arm.com/api/v4/projects/tooling%2Fgnu-toolchains-for-arm/packages/generic/gnu-toolchain/15.3.rel2/arm-gnu-toolchain-15.3.rel2-darwin-arm64-aarch64-none-elf.tar.xz"
-  sha256 "33b43fb45fdb231b7785afdf67e5c3ebc06c0b55f4eec00eaf130d86db218de0"
+  url "https://gitlab.arm.com/api/v4/projects/tooling%2Fgnu-toolchains-for-arm/packages/generic/gnu-toolchain/16.2.rel1/arm-gnu-toolchain-16.2.rel1-darwin-arm64-aarch64-none-elf.tar.xz"
+  sha256 "333f9e56fd80960d354bce1c553d410c2c07cdfa23211fddadec4c33d6e8a72b"
   license all_of: ["GPL-3.0-or-later", "LGPL-3.0-or-later", "BSD-3-Clause"]
 
   livecheck do
