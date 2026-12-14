@@ -1,0 +1,124 @@
+name: Bump jesse-skills
+
+on:
+  schedule:
+    - cron: "35 16 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: bump-jesse-skills
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
+jobs:
+  bump:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    permissions:
+      contents: read
+    outputs:
+      bumped: ${{ steps.bump.outputs.bumped }}
+      version: ${{ steps.bump.outputs.version }}
+    steps:
+      - name: Set up Homebrew
+        id: setup
+        uses: Homebrew/actions/setup-homebrew@b5774e604ae5b43db5b6eb59a831cb604f1ce660 # 2026.12.07.1
+
+      - name: Check upstream and update formula
+        id: bump
+        working-directory: ${{ steps.setup.outputs.repository-path }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORMULA: ${{ steps.setup.outputs.tap-name }}/jesse-skills
+        run: |
+          commit=$(gh api repos/jesse-merhi/skills/commits/main)
+          sha=$(jq -er '.sha | select(test("^[a-f0-9]{40}$"))' <<< "$commit")
+          url="https://github.com/jesse-merhi/skills/archive/$sha.tar.gz"
+          if grep -Fq "url \"$url\"" Formula/jesse-skills.rb; then
+            echo "Already at $sha"
+            echo "bumped=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          version=$(jq -er '.commit.committer.date | fromdateiso8601 | strftime("%Y.%m.%d.%H%M%S")' <<< "$commit")
+          # Keep upgrades increasing even for tied or out-of-order commit timestamps.
+          current=$(awk -F'"' '/^  version / {print $2}' Formula/jesse-skills.rb)
+          if [[ "$version" < "$current" || "$version" == "$current" ]]; then
+            version=$(awk -F. '{print $1 "." $2 "." $3 "." $4 "." ($5 + 1)}' <<< "$current")
+          fi
+          brew bump-formula-pr --write-only --no-audit --url="$url" --version="$version" "$FORMULA"
+          echo "bumped=true" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build, test and audit
+        if: steps.bump.outputs.bumped == 'true'
+        env:
+          FORMULA: ${{ steps.setup.outputs.tap-name }}/jesse-skills
+        run: |
+          brew install --build-from-source "$FORMULA"
+          brew test "$FORMULA"
+          brew audit --strict "$FORMULA"
+
+      - name: Upload updated formula
+        if: steps.bump.outputs.bumped == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jesse-skills-formula
+          path: ${{ steps.setup.outputs.repository-path }}/Formula/jesse-skills.rb
+          if-no-files-found: error
+
+  push:
+    needs: bump
+    if: needs.bump.outputs.bumped == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: jesse-skills-formula
+          path: ${{ runner.temp }}/formula
+
+      - name: Verify formula changes
+        env:
+          VERSION: ${{ needs.bump.outputs.version }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          formula = Path("Formula/jesse-skills.rb")
+          updated = (Path(os.environ["RUNNER_TEMP"]) / "formula" / formula.name).read_bytes()
+          metadata = (
+              rb'^  url "https://github\.com/jesse-merhi/skills/archive/[0-9a-f]{40}\.tar\.gz"\n'
+              rb'  version "(\d{4}\.\d{2}\.\d{2}\.\d{6}(?:\.\d+)?)"\n'
+              rb'  sha256 "[0-9a-f]{64}"$'
+          )
+          match = re.search(metadata, updated, re.MULTILINE)
+          if not match or match[1].decode() != os.environ["VERSION"]:
+              raise SystemExit("Invalid formula metadata")
+          expected = re.sub(metadata, match[0], formula.read_bytes(), count=1, flags=re.MULTILINE)
+          if updated != expected:
+              raise SystemExit("Unexpected changes outside formula metadata")
+          formula.write_bytes(updated)
+          PY
+
+      - name: Commit and push
+        env:
+          VERSION: ${{ needs.bump.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "jesse-skills $VERSION" -- Formula/jesse-skills.rb
+          git push origin HEAD:main
