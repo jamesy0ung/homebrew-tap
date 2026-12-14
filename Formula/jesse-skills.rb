@@ -16,7 +16,7 @@ class JesseSkills < Formula
 
   def install
     system "bun", "ci", "--production"
-    libexec.install buildpath.children
+    libexec.install buildpath.children.reject { |path| path == buildpath/".brew_home" }
 
     (bin/"jesse-skills").write <<~EOS
       #!/bin/sh
