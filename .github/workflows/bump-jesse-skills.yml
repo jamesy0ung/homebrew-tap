@@ -1,0 +1,70 @@
+name: Bump jesse-skills
+
+on:
+  schedule:
+    - cron: "35 16 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
+jobs:
+  bump:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    permissions:
+      contents: write
+    steps:
+      - name: Set up Homebrew
+        id: setup
+        uses: Homebrew/actions/setup-homebrew@b5774e604ae5b43db5b6eb59a831cb604f1ce660 # 2026.12.07.1
+
+      - name: Set up git
+        uses: Homebrew/actions/git-user-config@b5774e604ae5b43db5b6eb59a831cb604f1ce660 # 2026.12.07.1
+
+      - name: Check upstream and update formula
+        id: bump
+        working-directory: ${{ steps.setup.outputs.repository-path }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORMULA: ${{ steps.setup.outputs.tap-name }}/jesse-skills
+        run: |
+          commit=$(gh api repos/jesse-merhi/skills/commits/main)
+          sha=$(jq -er '.sha | select(test("^[a-f0-9]{40}$"))' <<< "$commit")
+          url="https://github.com/jesse-merhi/skills/archive/$sha.tar.gz"
+          if grep -Fq "url \"$url\"" Formula/jesse-skills.rb; then
+            echo "Already at $sha"
+            exit 0
+          fi
+
+          version=$(jq -er '.commit.committer.date | fromdateiso8601 | strftime("%Y.%m.%d.%H%M%S")' <<< "$commit")
+          # Keep upgrades increasing even for tied or out-of-order commit timestamps.
+          current=$(awk -F'"' '/^  version / {print $2}' Formula/jesse-skills.rb)
+          if [[ "$version" < "$current" || "$version" == "$current" ]]; then
+            version=$(awk -F. '{print $1 "." $2 "." $3 "." $4 "." ($5 + 1)}' <<< "$current")
+          fi
+          checksum=$(curl -fsSL --retry 3 "$url" | shasum -a 256 | awk '{print $1}')
+          brew bump-formula-pr --write-only --no-audit --url="$url" --sha256="$checksum" --version="$version" "$FORMULA"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build, test and audit
+        if: steps.bump.outputs.version
+        env:
+          FORMULA: ${{ steps.setup.outputs.tap-name }}/jesse-skills
+        run: |
+          brew install --build-from-source "$FORMULA"
+          brew test "$FORMULA"
+          brew audit --strict "$FORMULA"
+
+      - name: Commit and push
+        if: steps.bump.outputs.version
+        working-directory: ${{ steps.setup.outputs.repository-path }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.bump.outputs.version }}
+        run: |
+          git commit -m "jesse-skills $VERSION" -- Formula/jesse-skills.rb
+          git -c credential.helper='!gh auth git-credential' push origin HEAD:main
