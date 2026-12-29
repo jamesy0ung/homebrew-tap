@@ -1,8 +1,8 @@
 class Ifrextractor < Formula
   desc "Extract UEFI Internal Form Representation (IFR) into human-readable text"
   homepage "https://github.com/LongSoft/IFRExtractor-RS"
-  url "https://github.com/LongSoft/IFRExtractor-RS/releases/download/v1.6.1/ifrextractor_1.6.1_macos.zip"
-  sha256 "5cd745dd58b07977d97adc3b07c6211cc8e51614f7628da3822ce154ff2e8308"
+  url "https://github.com/LongSoft/IFRExtractor-RS/releases/download/v1.7.0/ifrextractor_1.7.0_macos.zip"
+  sha256 "76af68920abc2133ad188bf692907f46b07e5673ae5ecd1d54d4ba06b4f99651"
   license "BSD-2-Clause"
 
   livecheck do
